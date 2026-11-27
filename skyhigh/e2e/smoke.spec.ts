@@ -9,7 +9,7 @@ test('plays a full day on a phone', async ({ page, context }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Rarefied' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'SkyHigh' })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
 
   const input = page.getByLabel('Your answer');

@@ -2,9 +2,16 @@
 
 Newest first within each phase. "Spec" = the original build brief.
 
+## Naming (2026-11-27)
+
+- **The game is called SkyHigh** (renamed from the working title "Rarefied").
+  The folder is `skyhigh/` and localStorage keys use the `skyhigh.` prefix.
+  "Rarefied Air" stays as the name of the top tier and the 42,000 ft
+  milestone, and the tagline "Rare answers. Thin air." is unchanged.
+
 ## Phase 1: playable slice (2026-11-27)
 
-- **Location.** The game lives in `rarefied/` inside this repo (the repo it was
+- **Location.** The game lives in `skyhigh/` inside this repo (the repo it was
   requested in). It is fully self-contained (own package.json, CI job) so it
   can move to its own repo with `git subtree split` if wanted. *(Open question 4.)*
 - **Stack.** Vite 8, React 18, TypeScript 6 (strict + `noUncheckedIndexedAccess`),

@@ -30,7 +30,7 @@ describe('date → puzzle', () => {
 describe('share text', () => {
   it('matches the spec example', () => {
     const t = shareText({ puzzleNumber: 12, scores: [10, 30, 60, 80, 100, 40, 92], siteUrl: 'https://x.test/' });
-    expect(t).toBe('Rarefied #12 🐦 24,720 ft\n🌳☁️🌬️🌌🪶☁️🌌\nhttps://x.test/?ref=share');
+    expect(t).toBe('SkyHigh #12 🐦 24,720 ft\n🌳☁️🌬️🌌🪶☁️🌌\nhttps://x.test/?ref=share');
   });
   it('adds "Beat the vulture!" above 37,000 ft and shows grounded', () => {
     const t = shareText({ puzzleNumber: 3, scores: [100, 100, 100, 100, 100, 100, 17], siteUrl: 'https://x.test' });

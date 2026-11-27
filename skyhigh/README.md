@@ -1,4 +1,4 @@
-# Rarefied
+# SkyHigh
 
 *Rare answers. Thin air.* A free daily bird game. Seven prompts, 20 seconds
 each. Obscure-but-correct answers score up to 100. Every point lifts a small
@@ -8,7 +8,7 @@ skylark-inspired bird 60 ft. A perfect day reaches 42,000 ft.
 the full animation and share text. See [DECISIONS.md](DECISIONS.md).
 
 ```bash
-cd rarefied
+cd skyhigh
 npm install
 npm run dev            # http://localhost:5173
 npm run check          # typecheck + lint + unit tests

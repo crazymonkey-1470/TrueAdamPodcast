@@ -1,10 +1,10 @@
 import { emptyStats, type Stats } from './game/stats';
 
 const KEY = {
-  player: 'rarefied.player',
-  stats: 'rarefied.stats',
-  settings: 'rarefied.settings',
-  game: (n: number) => `rarefied.game.${n}`,
+  player: 'skyhigh.player',
+  stats: 'skyhigh.stats',
+  settings: 'skyhigh.settings',
+  game: (n: number) => `skyhigh.game.${n}`,
 };
 
 function read<T>(k: string, fallback: T): T {

@@ -403,7 +403,7 @@ function Home(props: {
       <button className="icon-btn settings-btn" aria-label="Settings" onClick={props.onSettings}>
         ⚙︎
       </button>
-      <h1 className="title">Rarefied</h1>
+      <h1 className="title">SkyHigh</h1>
       <p className="tagline">Rare answers. Thin air.</p>
       {props.puzzleNumber === null ? (
         <p className="card">The first puzzle lands soon. Check back tomorrow!</p>
@@ -498,7 +498,7 @@ function End(props: {
   return (
     <section className="end card">
       <div className="end-head">
-        <div className="muted">Rarefied #{props.puzzleNumber}</div>
+        <div className="muted">SkyHigh #{props.puzzleNumber}</div>
         <div className="end-alt">{formatFeet(ft)}</div>
         <div className="muted">{ms ? `Highest milestone: ${ms.label}` : 'Still below the treetops'}</div>
       </div>

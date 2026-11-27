@@ -1,6 +1,6 @@
 {
-  "name": "Rarefied",
-  "short_name": "Rarefied",
+  "name": "SkyHigh",
+  "short_name": "SkyHigh",
   "description": "A free daily bird game. Rare answers. Thin air.",
   "start_url": "/?source=pwa",
   "display": "standalone",
