@@ -19,6 +19,7 @@ docs/PRODUCER.md       how to insert items, plus the exact table/column list
 web/                   the site: Vite + React + supabase-js, static, mobile-first
 worker/                Railway feed worker: news RSS/Atom, YouTube, podcasts → Supabase (docs/RAILWAY.md)
 .github/workflows/     CI (DB tests + build) and GitHub Pages deploy
+rarefied/              Rarefied, a daily bird game (separate app; see rarefied/README.md)
 ```
 
 ## How it fits together
