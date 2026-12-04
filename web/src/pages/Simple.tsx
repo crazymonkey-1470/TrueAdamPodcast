@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { errorText, supabase } from '../supabase';
 import { copyText, formatDay, href, today, useApp, useLoad } from '../lib';
-import type { Episode, GrokApplyReport, ItemCard, ItemType, QuoteCard as Quote } from '../types';
+import type { Episode, GrokApplyReport, ItemCard, ItemType, QuoteCard as Quote, ResearchRequest } from '../types';
 import { ApplyGrokReply, buildBrief, parseGrokReply } from '../components/GrokDesk';
 
 /*
@@ -15,6 +15,12 @@ import { ApplyGrokReply, buildBrief, parseGrokReply } from '../components/GrokDe
 
 type Tab = 'episode' | 'ideas' | 'record';
 type Link = { item_id: string; position: number | null; created_at: string };
+type Ask = Pick<ResearchRequest, 'id' | 'item_id' | 'episode_id' | 'kind' | 'request' | 'status' | 'response' | 'sources' | 'created_at'>;
+
+/** What a pasted link asks Grok to do. Grok answers it in the "research" part of its reply. */
+const READ_ASK =
+  'Open this link and tell us what it actually says: who posted it, the claim, and whether it holds up (check the original source). ' +
+  'Then give 2-3 talking points the hosts can argue about.';
 
 const SOURCES: [RegExp, string, string, ItemType][] = [
   [/instagram\.com/i, 'Instagram', 'Instagram post', 'video'],
@@ -102,10 +108,25 @@ export default function Simple() {
         : Promise.resolve({ data: null, error: null }),
     [ep?.quote_id],
   );
+  // Jobs for Grok on this episode: "read this link" on each topic, and "go find…" asks.
+  const itemIds = (attached.data ?? []).map((i) => i.id).sort().join(',');
+  const asks = useLoad<Ask[]>(
+    () =>
+      id
+        ? supabase
+            .from('research_requests')
+            .select('id, item_id, episode_id, kind, request, status, response, sources, created_at')
+            .or(`episode_id.eq.${id}${itemIds ? `,item_id.in.(${itemIds})` : ''}`)
+            .neq('status', 'cancelled')
+            .order('created_at')
+        : Promise.resolve({ data: [], error: null }),
+    [id, itemIds],
+  );
   const reload = () => {
     attached.reload();
     links.reload();
     pool.reload();
+    asks.reload();
   };
 
   /** Run writes with the Saved / Saving… indicator; a failure shows as a toast. */
@@ -134,7 +155,16 @@ export default function Simple() {
   const rundown = ordered.filter(isTopic);
   const guest = ordered.find((i) => i.item_type === 'guest_idea');
   const fact = ordered.find((i) => i.item_type === 'fun_fact');
-  const pending = rundown.filter((i) => !researched(i)).length;
+  // Latest job per item; a topic counts as researched once it has a summary or Grok has answered.
+  const jobFor = new Map<string, Ask>();
+  for (const a of asks.data ?? []) if (a.item_id) jobFor.set(a.item_id, a);
+  const answer = (i: ItemCard) => {
+    const j = jobFor.get(i.id);
+    return j?.status === 'done' && j.response ? j : null;
+  };
+  const isReady = (i: ItemCard) => researched(i) || !!answer(i);
+  const findAsks = (asks.data ?? []).filter((a) => !a.item_id);
+  const pending = (asks.data ?? []).filter((a) => a.status === 'open' || a.status === 'in_progress').length;
   const ideas = (pool.data ?? []).filter((i) => i.episode_ids.length === 0);
   const q = ep?.quote_id ? quote.data : null;
   const quoteText = q ? `“${q.text.replace(/^[“"]+|[”"]+$/g, '')}” — ${q.author}` : '';
@@ -153,14 +183,27 @@ export default function Simple() {
       return r;
     });
 
+  /** Ask Grok to read a link that's in the prep room (answered through the brief → reply round trip). */
+  const askToRead = (item: { id: string }, episodeId: string | null) =>
+    save(() => supabase.from('research_requests').insert({ kind: 'deep_research', item_id: item.id, episode_id: episodeId, request: READ_ASK }));
+
   async function add() {
-    const f = fromLink(paste);
-    if (!f) return flash(paste.trim() ? 'That doesn’t look like a link' : 'Paste a link first');
+    const text = paste.trim();
+    if (!text) return flash('Paste a link or type what Grok should find');
+    const f = fromLink(text);
     const toEpisode = tab === 'episode' && !!ep;
+    if (!f) {
+      // Not a link: a job for Grok ("find a fun fact about…", "stats on…").
+      if (!(await save(() => supabase.from('research_requests').insert({ kind: 'other', request: text, episode_id: toEpisode ? id : null })))) return;
+      setPaste('');
+      asks.reload();
+      return flash('Sent to Grok. Copy the brief when you’re ready.');
+    }
     setSaving((n) => n + 1);
     const res = await supabase.rpc('add_item', { ...f, status: toEpisode ? 'this_week' : 'inbox' });
     setSaving((n) => n - 1);
     let itemId = res.data as string | null;
+    const isNew = !res.error;
     if (res.error) {
       // Already saved: its id is in the error details. Put that one on the episode instead.
       const existing = res.error.code === '23505' && /^[0-9a-f-]{36}$/.test(res.error.details ?? '') ? res.error.details : null;
@@ -171,8 +214,9 @@ export default function Simple() {
     }
     setPaste('');
     if (toEpisode && itemId && !(await attach(itemId))) return reload();
+    if (isNew && itemId) await askToRead({ id: itemId }, toEpisode ? id : null);
     reload();
-    flash(toEpisode ? `Added to ${ep!.title}` : 'Saved to Ideas');
+    flash(toEpisode ? `Added to ${ep!.title}. Grok will read it.` : 'Saved to Ideas. Grok will read it.');
   }
 
   const setOrder = (items: ItemCard[]) => save(() => supabase.rpc('set_running_order', { episode: id, items: items.map((i) => i.id) }));
@@ -191,6 +235,11 @@ export default function Simple() {
   async function pickIdea(item: ItemCard) {
     if (!ep) return flash('Make an episode first');
     if (await attach(item.id)) {
+      // Not read yet and nobody has asked: ask Grok now.
+      if (!researched(item)) {
+        const { count } = await supabase.from('research_requests').select('id', { count: 'exact', head: true }).eq('item_id', item.id).neq('status', 'cancelled');
+        if (!count) await askToRead(item, id);
+      }
       setTab('episode');
       flash(`Added to ${ep.title}`);
     }
@@ -284,17 +333,20 @@ export default function Simple() {
   }, [tab]);
 
   const rec = tab === 'record';
-  const loadError = attached.error || links.error || pool.error;
+  const loadError = attached.error || links.error || pool.error || asks.error;
 
   return (
     <div className={'sv' + (rec ? ' sv-dark' : '')}>
       {!rec && (
         <header className="sv-head">
           <div className="sv-row">
-            <a className="sv-brand" href="#/" title="Open the full prep room">True Adam</a>
-            <span className="sv-saved" role="status">
-              <span className={'sv-dot ' + (saving ? 'wait' : 'ok')} aria-hidden="true" />
-              {saving ? 'Saving…' : 'Saved'}
+            <span className="sv-brand">True Adam</span>
+            <span className="sv-row sv-gap">
+              <span className="sv-saved" role="status">
+                <span className={'sv-dot ' + (saving ? 'wait' : 'ok')} aria-hidden="true" />
+                {saving ? 'Saving…' : 'Saved'}
+              </span>
+              <Menu />
             </span>
           </div>
 
@@ -332,15 +384,15 @@ export default function Simple() {
               <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
               <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
             </svg>
-            <label htmlFor="sv-paste" className="sr-only">Paste a link</label>
+            <label htmlFor="sv-paste" className="sr-only">Paste a link, or type what Grok should find</label>
             <input
               id="sv-paste"
-              inputMode="url"
               autoCapitalize="none"
               autoCorrect="off"
+              enterKeyHint="send"
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
-              placeholder="Paste a link from IG, X or YouTube"
+              placeholder="Paste a link, or ask Grok to find…"
             />
             <button type="submit">Add</button>
           </form>
@@ -377,7 +429,10 @@ export default function Simple() {
             {attached.data && rundown.length === 0 && <p className="sv-muted">No topics yet. Paste a link above or add one from Ideas.</p>}
             {rundown.map((t, i) => {
               const isOpen = open === t.id;
-              const ready = researched(t);
+              const ready = isReady(t);
+              const job = jobFor.get(t.id);
+              const got = answer(t);
+              const status = ready ? 'Researched' : job && job.status !== 'done' ? 'Waiting for Grok' : 'Not sent to Grok';
               return (
                 <div key={t.id} className="sv-topic">
                   <button className="sv-topic-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : t.id)}>
@@ -388,19 +443,23 @@ export default function Simple() {
                         {t.source && <b>{t.source}</b>}
                         {t.source && '·'}
                         <span className={'sv-dot ' + (ready ? 'ok' : 'wait')} aria-hidden="true" />
-                        {ready ? 'Researched' : 'Waiting for Grok'}
+                        {status}
                       </span>
                     </span>
                     <Chevron d={isOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={16} />
                   </button>
                   {isOpen && (
                     <div className="sv-topic-body">
-                      <p>{ready ? t.summary : 'Not researched yet. Copy the brief, paste it into Grok, then paste the reply.'}</p>
+                      {t.summary ? <p>{t.summary}</p> : got ? <p className="sv-pre">{got.response}</p> : (
+                        <p>{job ? 'Grok hasn’t read it yet. Copy the brief, paste it into Grok, then paste the reply.' : 'Grok hasn’t been asked to read this one.'}</p>
+                      )}
+                      {got && !t.summary && got.sources.length > 0 && <Sources urls={got.sources} />}
                       {t.talking_points.map((p) => (
                         <div key={p} className="sv-point"><span aria-hidden="true">—</span><span>{p}</span></div>
                       ))}
                       <div className="sv-actions">
                         {i > 0 && <button className="sv-pill" onClick={() => moveUp(i)}>Move up</button>}
+                        {!ready && !job && <button className="sv-pill" onClick={async () => { await askToRead(t, id); asks.reload(); }}>Ask Grok to read it</button>}
                         <button className="sv-pill" onClick={() => toIdeas(t)}>Back to Ideas</button>
                         <a className="sv-pill" href={href('i', t.id)}>Open</a>
                       </div>
@@ -424,8 +483,28 @@ export default function Simple() {
           <section className="sv-grok">
             <div className="sv-section-head">
               <span className="sv-grok-name">Grok</span>
-              <span>{pending ? `${pending} to research` : 'All researched'}</span>
+              <span>{pending ? `${pending} waiting` : 'Nothing waiting'}</span>
             </div>
+            {findAsks.length > 0 && (
+              <ul className="sv-asks">
+                {findAsks.map((a) => (
+                  <li key={a.id}>
+                    <span className="sv-meta">
+                      <span className={'sv-dot ' + (a.status === 'done' ? 'ok' : 'wait')} aria-hidden="true" />
+                      {a.status === 'done' ? 'Answered' : 'Waiting'}
+                    </span>
+                    <span className="sv-title">{a.request}</span>
+                    {a.response && <p className="sv-pre">{a.response}</p>}
+                    {a.sources.length > 0 && <Sources urls={a.sources} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="sv-hint">
+              {pending
+                ? 'Copy the brief, paste it into Grok, then copy Grok’s whole reply and tap Paste reply.'
+                : 'Type anything in the box above, like “a fun fact about Rome”, and Grok goes and gets it.'}
+            </p>
             <div className="sv-grid2">
               <button className="sv-secondary" onClick={copyBrief}>Copy brief</button>
               <button className="sv-primary" onClick={pasteReply}>Paste reply</button>
@@ -473,6 +552,7 @@ export default function Simple() {
               <div className="sv-rec-meta">{String(i + 1).padStart(2, '0')}{t.source ? ` · ${t.source}` : ''}</div>
               <div className="sv-rec-title">{t.title}</div>
               {t.talking_points.map((p) => <div key={p} className="sv-rec-point">{p}</div>)}
+              {t.talking_points.length === 0 && !t.summary && answer(t) && <div className="sv-rec-point sv-pre">{answer(t)!.response}</div>}
             </div>
           ))}
           {guest && (
@@ -493,6 +573,46 @@ export default function Simple() {
           ))}
         </div>
       </nav>
+    </div>
+  );
+}
+
+/** Sign out, account, and the full prep room (every older page still lives there). */
+function Menu() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sv-menu">
+      <button className="sv-round sv-small" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      {open && (
+        <div className="sv-menu-list" onClick={() => setOpen(false)}>
+          <a href={href('home')}>Full prep room</a>
+          <a href={href('research')}>Everything Grok has done</a>
+          <a href={href('account')}>Account</a>
+          <button onClick={() => supabase.auth.signOut()}>Sign out</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Sources({ urls }: { urls: string[] }) {
+  return (
+    <div className="sv-sources">
+      {urls.slice(0, 5).map((u) => {
+        let host = u;
+        try {
+          host = new URL(u).hostname.replace(/^www\./, '');
+        } catch {
+          /* show it as given */
+        }
+        return (
+          <a key={u} href={u} target="_blank" rel="noopener noreferrer">{host}</a>
+        );
+      })}
     </div>
   );
 }

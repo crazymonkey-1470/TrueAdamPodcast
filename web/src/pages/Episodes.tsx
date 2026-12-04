@@ -97,9 +97,6 @@ export default function Episodes() {
         <a className="button" href={href('quotes')}>
           Quote bank
         </a>
-        <a className="button" href={href('simple')}>
-          Simple view
-        </a>
       </div>
 
       <div className="cal-head">

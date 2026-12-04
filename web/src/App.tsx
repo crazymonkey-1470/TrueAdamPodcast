@@ -86,14 +86,15 @@ function SignedIn({ session }: { session: Session }) {
 
   return (
     <AppContext.Provider value={value}>
-      {/* #/simple: the simplified phone app, full screen with its own tabs. */}
-      {head === 'simple' ? <Simple /> : <Layout />}
+      {/* The front door is the simple app (Episode / Ideas / Record). Every older page still opens by its link,
+          and its menu has "Full prep room" (#/home). */}
+      {head === undefined || head === 'simple' ? <Simple /> : <Layout />}
     </AppContext.Provider>
   );
 }
 
 const TABS: { key: string; label: string; icon: ComponentType<{ size?: number }>; match: (string | undefined)[] }[] = [
-  { key: '', label: 'Home', icon: HomeIcon, match: [undefined, 'crew', 'inbox'] },
+  { key: 'home', label: 'Home', icon: HomeIcon, match: ['home', 'crew', 'inbox'] },
   { key: 'feed', label: 'Feed', icon: RssIcon, match: ['feed', 'picks', 'sources', 'mailbag'] },
   { key: 'add', label: 'Add', icon: PlusIcon, match: ['add'] },
   { key: 'research', label: 'Grok', icon: SearchIcon, match: ['research'] },
@@ -109,7 +110,7 @@ function Layout() {
     [head, arg],
   );
   useEffect(registerPushWorker, []);
-  const bare = head === undefined || head === 'show'; // Home and the show sheet: no topic bar
+  const bare = head === 'home' || head === 'show'; // Home and the show sheet: no topic bar
   return (
     <div className={bare ? 'shell no-topics' : 'shell'}>
       <header className="topbar">
@@ -175,7 +176,7 @@ function Layout() {
 
 function Page({ head, arg, onInboxRead }: { head?: string; arg?: string; onInboxRead: () => void }) {
   switch (head) {
-    case undefined:
+    case 'home':
       return <Home />;
     case 't':
       return <TopicPage key={arg} slug={arg ?? ''} />;

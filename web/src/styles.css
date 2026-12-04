@@ -941,3 +941,17 @@ a.card.note { display: block; color: var(--ink); text-decoration: none; }
 .sv-dark .sv-tabs button { color: #8e8e96; }
 .sv-dark .sv-tabs button.on { background: #2c2c31; color: #f5f5f7; box-shadow: none; }
 .sv :focus-visible { outline: 2px solid var(--sv-blue); outline-offset: 2px; }
+.sv-gap { gap: 12px; }
+.sv-menu { position: relative; }
+.sv-round.sv-small { width: 36px; height: 36px; }
+.sv-menu-list { position: absolute; right: 0; top: 44px; z-index: 5; min-width: 220px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--sv-line), 0 12px 32px rgba(0, 0, 0, 0.14); display: flex; flex-direction: column; }
+.sv-menu-list a, .sv-menu-list button { display: flex; justify-content: flex-start; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; font-size: 15px; font-weight: 500; color: var(--sv-ink); text-decoration: none; text-align: left; }
+.sv-menu-list a:hover, .sv-menu-list button:hover:not(:disabled) { background: var(--sv-fill); }
+.sv-pre { white-space: pre-line; }
+.sv-sources { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; }
+.sv-sources a { color: var(--sv-blue); }
+.sv-asks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sv-asks li { background: #fff; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.sv-asks .sv-meta { margin: 0; }
+.sv-asks p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--sv-soft); }
+.sv-hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--sv-muted); }
