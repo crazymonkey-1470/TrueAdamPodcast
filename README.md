@@ -21,6 +21,13 @@ worker/                Railway feed worker: news RSS/Atom, YouTube, podcasts →
 .github/workflows/     CI (DB tests + build) and GitHub Pages deploy
 ```
 
+**Simple view** (`#/simple`, linked from Episodes): a stripped-down phone app with three tabs.
+*Episode*: paste a link from IG, X or YouTube, the rundown in running order, guest, fun fact,
+quote, and the Grok round trip (copy brief, paste reply). *Ideas*: items not on an episode yet.
+*Record*: a dark, large-type read-out that keeps the screen awake. It uses the same tables as the
+full prep room (guest and fun fact are `guest_idea` / `fun_fact` items on the episode), in a clean
+Inter look of its own. The *True Adam* wordmark goes back to the full site.
+
 ## How it fits together
 
 - **Database**: the dedicated Supabase project **`TrueAdamPodcast`** (ref `olzqrpbwayzqyvjeotvz`, us-west-2), separate from GovContractHunter.

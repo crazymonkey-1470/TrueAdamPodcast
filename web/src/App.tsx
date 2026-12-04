@@ -20,6 +20,7 @@ import Crew from './pages/Crew';
 import ShowSheet from './pages/ShowSheet';
 import Inbox from './pages/Inbox';
 import Ask from './pages/Ask';
+import Simple from './pages/Simple';
 import { registerPushWorker } from './components/PushSettings';
 import { Armillary, BellIcon, HomeIcon, MenuIcon, MicIcon, PlusIcon, RssIcon, SearchIcon } from './components/Icons';
 
@@ -43,6 +44,7 @@ export default function App() {
 
 function SignedIn({ session }: { session: Session }) {
   const uid = session.user.id;
+  const [head] = useRoute();
   const profiles = useLoad(() => supabase.from('profiles').select('id, display_name, role'), []);
   const topics = useLoad(() => supabase.from('topics').select('*').order('sort_order'), []);
   const episodes = useLoad(
@@ -84,7 +86,8 @@ function SignedIn({ session }: { session: Session }) {
 
   return (
     <AppContext.Provider value={value}>
-      <Layout />
+      {/* #/simple: the simplified phone app, full screen with its own tabs. */}
+      {head === 'simple' ? <Simple /> : <Layout />}
     </AppContext.Provider>
   );
 }
